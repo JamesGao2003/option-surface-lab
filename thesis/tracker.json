@@ -1,5 +1,5 @@
 {
- "updated_utc": "2026-11-30 13:08",
+ "updated_utc": "2026-12-01 20:38",
  "inception": "2026-11-23",
  "rule": {
   "symbol": "SPY",
@@ -10,18 +10,18 @@
  },
  "definition": "Buy SPY at the open after a close with 2-day RSI below 10 and price above the 200-day average; sell at the open after the first close above the 5-day average.",
  "notes": [
-  "Yahoo SPY: 64 bars read, 0 new, last 2026-11-27"
+  "Yahoo SPY: 64 bars read, 2 new, last 2026-12-01"
  ],
  "tonight": {
-  "date": "2026-11-27",
-  "close": 728.32,
-  "rsi2": 79.1,
-  "avg5": 715.18,
-  "avg200": 733.34,
-  "above_trend": false,
-  "pct_from_avg200": -0.7,
-  "state": "SWITCHED OFF",
-  "detail": "SPY closed at 728.32, below its 200-day average of 733.34, so the rule takes no new trades until it closes back above.",
+  "date": "2026-12-01",
+  "close": 739.67,
+  "rsi2": 92.6,
+  "avg5": 727.28,
+  "avg200": 733.89,
+  "above_trend": true,
+  "pct_from_avg200": 0.8,
+  "state": "WAITING",
+  "detail": "SPY is above its 200-day average and RSI(2) is 92.6. The rule buys after a close with RSI(2) below 10.",
   "open_trade": null
  },
  "stats": {
@@ -38,8 +38,8 @@
   "per_year": 8.0,
   "sum_per_year_pct": 4.6,
   "start": "1993-11-12",
-  "end": "2026-11-27",
-  "years": 33.0,
+  "end": "2026-12-01",
+  "years": 33.1,
   "time_in_market_pct": 10.6,
   "per_day_held_bp": 17.1,
   "per_day_always_in_bp": 4.0,
@@ -390,16 +390,16 @@
   },
   {
    "label": "Exit above the 10-day average",
-   "trades": 244,
+   "trades": 245,
    "avg_pct": 0.69,
-   "median_pct": 0.98,
-   "win_pct": 79.0,
+   "median_pct": 0.97,
+   "win_pct": 78.0,
    "t_stat": 4.5,
    "worst_pct": -22.5,
    "best_pct": 11.3,
    "avg_days": 5.3,
    "avg_win_pct": 1.44,
-   "avg_loss_pct": -2.09,
+   "avg_loss_pct": -2.06,
    "per_year": 7.4,
    "sum_per_year_pct": 5.1
   },
@@ -459,7 +459,7 @@
    "value": "no live trade closed yet",
    "threshold": "0% or less",
    "tripped": false,
-   "as_of": "2026-11-27",
+   "as_of": "2026-12-01",
    "history": "0 of 10 so far"
   }
  ],
@@ -4755,20 +4755,6 @@
  ],
  "series": [
   {
-   "date": "2025-08-21",
-   "close": 635.55,
-   "avg200": 592.47,
-   "avg5": 640.04,
-   "rsi2": 2.3
-  },
-  {
-   "date": "2025-08-22",
-   "close": 645.31,
-   "avg200": 592.84,
-   "avg5": 640.42,
-   "rsi2": 81.7
-  },
-  {
    "date": "2025-08-25",
    "close": 642.47,
    "avg200": 593.2,
@@ -6993,6 +6979,20 @@
    "avg200": 733.34,
    "avg5": 715.18,
    "rsi2": 79.1
+  },
+  {
+   "date": "2026-11-30",
+   "close": 732.92,
+   "avg200": 733.6,
+   "avg5": 723.8,
+   "rsi2": 85.7
+  },
+  {
+   "date": "2026-12-01",
+   "close": 739.67,
+   "avg200": 733.89,
+   "avg5": 727.28,
+   "rsi2": 92.6
   }
  ],
  "live": {
