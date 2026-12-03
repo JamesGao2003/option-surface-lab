@@ -1,5 +1,5 @@
 {
- "updated_utc": "2026-12-01 20:38",
+ "updated_utc": "2026-12-03 01:49",
  "inception": "2026-11-23",
  "rule": {
   "symbol": "SPY",
@@ -10,18 +10,18 @@
  },
  "definition": "Buy SPY at the open after a close with 2-day RSI below 10 and price above the 200-day average; sell at the open after the first close above the 5-day average.",
  "notes": [
-  "Yahoo SPY: 64 bars read, 2 new, last 2026-12-01"
+  "Yahoo SPY: 62 bars read, 0 new, last 2026-12-01"
  ],
  "tonight": {
   "date": "2026-12-01",
-  "close": 739.67,
-  "rsi2": 92.6,
-  "avg5": 727.28,
+  "close": 739.05,
+  "rsi2": 92.2,
+  "avg5": 727.15,
   "avg200": 733.89,
   "above_trend": true,
-  "pct_from_avg200": 0.8,
+  "pct_from_avg200": 0.7,
   "state": "WAITING",
-  "detail": "SPY is above its 200-day average and RSI(2) is 92.6. The rule buys after a close with RSI(2) below 10.",
+  "detail": "SPY is above its 200-day average and RSI(2) is 92.2. The rule buys after a close with RSI(2) below 10.",
   "open_trade": null
  },
  "stats": {
@@ -6989,10 +6989,10 @@
   },
   {
    "date": "2026-12-01",
-   "close": 739.67,
+   "close": 739.05,
    "avg200": 733.89,
-   "avg5": 727.28,
-   "rsi2": 92.6
+   "avg5": 727.15,
+   "rsi2": 92.2
   }
  ],
  "live": {
