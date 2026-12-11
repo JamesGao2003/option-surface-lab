@@ -28,8 +28,9 @@ jobs:
 
       # standard library only, so there is nothing to pip install and nothing to break
 
+      # final project: the SPY put-spread rule (vrp/plan.py). It replaced the Apple wheel (final/plan_orders.py) on 2026-12-10.
       - name: Plan tomorrow's orders
-        run: python final/plan_orders.py
+        run: python vrp/plan.py
 
       # the thesis page's tracker: the buy-the-dip rule on SPY, re-run on the latest bars. A failed download must not block the orders.
       - name: Rebuild the thesis tracker
@@ -40,4 +41,4 @@ jobs:
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
           commit_message: "Nightly run: orders and thesis tracker"
-          file_pattern: "open_orders.json mkt/open_orders.json final/run_log.json final/order_history.json thesis/tracker.json thesis/data/spy_daily.csv thesis/data/spy_div.csv"
+          file_pattern: "open_orders.json mkt/open_orders.json vrp/site.json vrp/history.json vrp/data/*.csv thesis/tracker.json thesis/data/spy_daily.csv thesis/data/spy_div.csv"

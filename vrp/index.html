@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="FINTECH 535 final project: sell one-week SPY put spreads only when S&P 500 options are expensive (VIX above realised volatility, VIX below VIX3M). Orders written nightly by a GitHub Action.">
+  <title>SPY · Final Project · Sell insurance only when it's expensive</title>
+  <link rel="stylesheet" href="../pmcc/style.css">
+  <link rel="stylesheet" href="../wheel/style.css">
+  <link rel="stylesheet" href="../final/style.css">
+  <link rel="stylesheet" href="../thesis/style.css">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="../hw12/plotly.min.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><a class="brand" href="../">JG <span>/</span> OPTIONS RESEARCH</a><nav aria-label="Page sections"><a href="#idea">Idea</a><a href="#rules">Rules</a><a href="#tonight">Tonight</a><a href="#evidence">Evidence</a><a href="#real">Real prices</a><a href="#risks">Risks</a><a href="#pipeline">How it runs</a><a href="../thesis/">Checkpoint 1</a></nav></header>
+<main id="main">
+  <section class="hero">
+    <div><p class="eyebrow">FINTECH 535 · FINAL PROJECT</p><h1>Sell insurance on the S&amp;P&nbsp;500,<br><em>but only when it's expensive.</em></h1><p class="standfirst">Options are insurance. Most of the time the market charges more for S&amp;P 500 insurance than the moves it ends up covering, so the seller gets paid on average. But "on average" hides some awful weeks. My rule only sells when two numbers say the insurance is actually overpriced and nobody is panicking, and it always buys a cheaper put underneath so one bad week can't wipe out a year.</p></div>
+    <aside class="mandate"><span class="tag">SPY / PUT SPREAD / NIGHTLY</span><dl><div><dt>Tonight</dt><dd id="h-decision">—</dd></div><div><dt>VIX</dt><dd id="h-vix">—</dd></div><div><dt>SPY realised, 21 days</dt><dd id="h-rv">—</dd></div><div><dt>VIX3M</dt><dd id="h-v3">—</dd></div><div><dt>Last bar</dt><dd id="h-date">—</dd></div><div><dt>Run at</dt><dd id="h-run">—</dd></div></dl><p>A GitHub Action re-runs this every night at 10 PM New York and rewrites <a href="../open_orders.json">open_orders.json</a>.</p></aside>
+  </section>
+  <div id="status" class="notice" role="status"><span class="status-dot"></span><div><strong>Loading…</strong><p>site.json has not loaded yet.</p></div></div>
+
+  <section id="idea">
+    <div class="section-top"><p class="eyebrow">01 / THE IDEA</p><h2>Why selling S&amp;P 500 puts can pay</h2></div>
+    <blockquote class="thesis">S&amp;P 500 options usually price in more movement than actually happens. I want to get paid for that gap, but only on the days when the gap is clearly there and the market is calm, and with the worst week capped.</blockquote>
+    <div class="reproduce-grid two">
+      <div><h3>The two numbers</h3><p><strong>VIX</strong> is how much the market expects the S&amp;P 500 to move over the next month. Cboe works it out from S&amp;P 500 option prices and publishes it every day, so I don't calculate it. It's quoted as a yearly number: a VIX of 20 means about 20 ÷ 16 = 1.25% a day.</p><p><strong>Realised volatility</strong> is how much SPY actually moved. I take the last 21 daily returns (about a month), get their standard deviation and multiply by √252 ≈ 16. That puts it in the same units as VIX, so the two can be compared directly with no other conversion.</p><p>If VIX is higher than realised, insurance costs more than the moves have been. That gap is called the variance risk premium, and it's the first signal on the course's opportunity tracker slide.</p></div>
+      <div><h3>Why the gap exists</h3><p>People who own stocks want protection and will overpay for it, the same way home insurance costs more than the average claim. Whoever sells it is stuck with the bad weeks, like February 2020 or October 2018, so they want to be paid extra. That extra is what I'm trying to collect.</p><h3 style="margin-top:22px">Why not just sell every week?</h3><p>Because it barely works after costs. Cboe's PUT index sells a real at-the-money S&amp;P 500 put every month, and since 2010 it made less than just holding SPY (table in section 05). The gap is real, but you get it unevenly and give a lot back in crashes. So the question for this project is <em>when</em> to sell, not whether.</p></div>
+    </div>
+  </section>
+
+  <section id="rules">
+    <div class="section-top"><p class="eyebrow">02 / THE RULES</p><h2>What the script checks every night</h2><p class="lead">All of this was fixed before the backtest below was run, and the numbers in it (21 days, 1% and 6%, one week) are round choices, not the best ones I found.</p></div>
+    <div class="rule-grid rule-grid-4">
+      <article><span>01 / RICH?</span><h3>VIX above realised</h3><p>Is tonight's VIX above SPY's realised volatility over the last 21 sessions? If not, insurance is cheap or fair, and there's nothing to sell. This is the main filter.</p></article>
+      <article><span>02 / CALM?</span><h3>VIX below VIX3M</h3><p>VIX3M is the same idea over three months. Normally short-term insurance is cheaper than long-term (contango). When VIX goes above VIX3M, people are paying up for protection right now, which is what a panic looks like. Then I don't sell, however expensive it looks.</p></article>
+      <article><span>03 / TRADE</span><h3>A one-week put spread</h3><p>If both checks pass and no spread is open: at the next open, sell a SPY put 1% below the open and buy a put 6% below it, both expiring a week later. The bought put caps the loss at about 5% of SPY per contract. Two contracts instead of one if SPY just had a sharp dip (2-day RSI under 10 above its 200-day average, the signal from my Checkpoint 1).</p></article>
+      <article><span>04 / WAIT</span><h3>One at a time, held to expiry</h3><p>No adjusting and no stop-loss: the long put is the stop. While a spread is open the script writes nothing new. The week after it expires, the checks run again from scratch.</p></article>
+    </div>
+  </section>
+
+  <section id="tonight">
+    <div class="section-top"><p class="eyebrow">03 / TONIGHT</p><h2>What the script decided last night</h2><p class="lead">Read live from <a href="site.json">site.json</a> and <a href="../open_orders.json">open_orders.json</a>, both written by the same run.</p></div>
+    <div class="metrics">
+      <article><span>Decision</span><strong id="m-decision" class="small">—</strong><small id="m-reason">—</small></article>
+      <article><span>VIX vs realised</span><strong id="m-gap">—</strong><small id="m-gap-note">—</small></article>
+      <article><span>VIX vs VIX3M</span><strong id="m-curve">—</strong><small id="m-curve-note">—</small></article>
+      <article><span>Dip?</span><strong id="m-dip">—</strong><small id="m-dip-note">—</small></article>
+    </div>
+    <div class="panel"><div class="panel-heading"><div><h3>The last three years: VIX against what SPY actually did</h3><p>Green is VIX, the price of insurance. Dark is SPY's realised volatility over the previous 21 sessions. Where green is above dark, insurance was expensive. The shaded days are the ones where my rule would sell (both checks passed).</p></div><span class="pill">live</span></div><div id="vol-chart" class="chart tall"></div></div>
+    <div class="panel"><div class="panel-heading"><div><h3>open_orders.json</h3><p>Exactly what is in the file. Sanji has no multi-leg tickets yet, so a spread is two orders: buy the lower put, sell the upper one. Both are market orders so they fill together at the open. <code>7DTE+</code> is the first listed expiry at least seven days after the session, i.e. a week out.</p></div><span class="pill" id="order-pill">—</span></div><pre id="order-json" class="json">loading…</pre></div>
+    <div class="panel"><div class="panel-heading"><div><h3>Every night so far</h3><p>From <a href="history.json">history.json</a>, newest first.</p></div></div><div class="table-scroll bounded2"><table id="history"><thead><tr><th>Run (NY)</th><th>For session</th><th>SPY</th><th>VIX</th><th>Realised</th><th>VIX3M</th><th>Decision</th><th>Why</th></tr></thead><tbody></tbody></table></div></div>
+  </section>
+
+  <section id="evidence">
+    <div class="section-top"><p class="eyebrow">04 / EVIDENCE</p><h2>Does it hold up?</h2><p class="lead">First the part that needs no option prices: how often VIX really was above what came next. Then a backtest of the exact rule, which does need option prices, so it uses a model (details under the table).</p></div>
+    <div class="panel"><div class="panel-heading"><div><h3>VIX minus the volatility that followed, by year</h3><p id="vrp-caption">—</p></div></div><div id="vrp-chart" class="chart short2"></div></div>
+    <div class="panel"><div class="panel-heading"><div><h3>The rule against simpler versions, 2010 to now</h3><p>Same spread, same sizing, one contract risks about 7% of a $50,000 account. Each row adds one check. The last row is the rule this page runs.</p></div></div><div class="table-scroll"><table id="variants"><thead><tr><th>Version</th><th>Spreads sold</th><th>Per year</th><th>Won</th><th>Average, % of max loss</th><th>Worst week, % of account</th><th>t-stat</th><th>Per year, account</th><th>Max drawdown</th></tr></thead><tbody></tbody></table></div><p class="caption" id="model-caption">—</p></div>
+    <div class="panel"><div class="panel-heading"><div><h3>$1 in the account</h3><p>Log scale. Every version spends most of its time in a spread; the difference is which weeks it skips.</p></div></div><div id="equity-chart" class="chart short3"></div></div>
+    <div class="panel"><div class="panel-heading"><div><h3>My rule by calendar year</h3><p>Account return from that year's spreads; the label is how many it sold. 2018 and 2022 are the losing years. In both the market fell in waves, and between the waves VIX looked expensive enough to sell again.</p></div></div><div id="year-chart" class="chart short2"></div></div>
+    <div class="panel"><div class="panel-heading"><div><h3>The worst weeks</h3><p>What losing looks like. A spread can lose at most about 5% of SPY per contract, so even the worst week here stays under 8% of the account. Without the bought put, the same weeks would have cost a lot more.</p></div></div><div class="table-scroll"><table id="worst"><thead><tr><th>Sold (open)</th><th>Expired</th><th>SPY in</th><th>SPY out</th><th>VIX</th><th>Realised</th><th>Contracts</th><th>% of max loss</th><th>% of account</th></tr></thead><tbody></tbody></table></div></div>
+  </section>
+
+  <section id="real">
+    <div class="section-top"><p class="eyebrow">05 / A CHECK WITH REAL PRICES</p><h2>What Cboe's real put-selling index says</h2><p class="lead">My backtest prices options with a formula, which is the weakest part of it. Cboe's PUT index is built from real S&amp;P 500 option prices, so I used it as a sanity check on the "only sell when calm" idea. It's monthly at-the-money puts, not my weekly spread, so it checks the idea, not my exact numbers.</p></div>
+    <div class="panel"><div class="table-scroll"><table id="real-table"><thead><tr><th>Strategy</th><th>Per year</th><th>Volatility</th><th>Max drawdown</th></tr></thead><tbody></tbody></table></div><p class="caption" id="real-caption">—</p></div>
+  </section>
+
+  <section id="risks">
+    <div class="section-top"><p class="eyebrow">06 / WHAT COULD GO WRONG</p><h2>Risks, and when I'd stop</h2></div>
+    <div class="reproduce-grid">
+      <div><h3>A crash from a calm start</h3><p>The checks look at last night. If the market is calm on Friday and falls 8% the next week, the spread loses close to its maximum. That's what happened in the worst weeks above. The bought put is the only protection, and it's why the loss stops at about 5% of SPY per contract.</p></div>
+      <div><h3>The model flatters it</h3><p>Prices in the backtest come from Black-Scholes with VIX as the input. Real weekly SPY options have a bid-ask spread and skew that the model only roughly copies. I take off $0.02 per share per leg and a $0.65 fee, but real fills could be worse. The next step is to rerun it on real quotes from LSEG.</p></div>
+      <div><h3>When I'd switch it off</h3><p>If the live spreads lose money on average after 20 trades, or the account drops 15% from its high, I turn the script off and work out why before it trades again. I'm writing those two numbers down now, before any live trade, so I can't move them later.</p></div>
+    </div>
+  </section>
+
+  <section id="pipeline">
+    <div class="section-top"><p class="eyebrow">07 / HOW IT RUNS</p><h2>Nightly pipeline</h2><p class="lead">Every night at 10 PM New York a GitHub Action runs <a href="plan.py">plan.py</a> (standard-library Python, nothing to install). It downloads VIX and VIX3M from Cboe (Yahoo fills the newest day if Cboe's file is late) and SPY's daily bars from Yahoo, adds them to the history in <a href="data/vix.csv">data/</a>, checks the rules on the last close, writes <a href="../open_orders.json">open_orders.json</a> for Sanji, re-runs the backtest, and commits <a href="site.json">site.json</a>. This page only reads files.</p></div>
+    <div class="reproduce-grid">
+      <div><h3>Inputs</h3><p>VIX since 1990 and VIX3M since 2009 from Cboe. SPY daily open and close since 1993 from Yahoo. 3-month T-bill rate from FRED, for the option model. Cboe's PUT index for section 05. A day's bar only counts after 4:30 PM, so an early run can't trade on a half-finished day.</p></div>
+      <div><h3>Output</h3><p>Zero or two orders in the Sanji language, for the next session. SPY's Interactive Brokers conid is 756733. If <code>mkt/positions.json</code> shows a SPY put still open, or my own log says last week's spread hasn't expired, the script writes nothing.</p></div>
+      <div><h3>Files</h3><p><a href="plan.py">plan.py</a> · <a href="site.json">site.json</a> · <a href="history.json">history.json</a> · <a href="data/vix.csv">vix.csv</a> · <a href="data/vix3m.csv">vix3m.csv</a> · <a href="data/spy_daily.csv">spy_daily.csv</a> · <a href="https://github.com/JamesGao2003/option-surface-lab/tree/main/vrp">Folder on GitHub ↗</a></p></div>
+    </div>
+  </section>
+</main>
+<footer><span>James Gao · FINTECH 535 · Final Project</span><span>VIX, VIX3M and PUT from Cboe · SPY from Yahoo · T-bills from FRED</span><span><a href="https://github.com/JamesGao2003/option-surface-lab/tree/main/vrp">Source ↗</a> · <a href="https://github.com/JamesGao2003/option-surface-lab/actions">Action runs ↗</a></span></footer>
+</body>
+</html>
