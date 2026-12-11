@@ -6,6 +6,11 @@ on:
     # 03:00 UTC = 10 PM New York in winter (11 PM in summer). Runs every night, after the
     # course server has pushed the day's bars into price_history.json.
     - cron: "0 3 * * *"
+    # GitHub starts scheduled jobs late (8 to 17 hours for this repo), so the 03:00 run often landed after
+    # the next open. Two earlier starts after the 4 PM close give one of them time to finish before 9:30.
+    # Each run rewrites the same files, so extra runs do no harm.
+    - cron: "47 21 * * 1-5"
+    - cron: "17 0 * * 2-6"
 
 concurrency:
   group: nightly-orders
