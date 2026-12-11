@@ -10,6 +10,7 @@ Every night after the close this script:
        rich and calm, no spread open -> sell a one-week SPY put spread
                                         (short 1% below the open, long 6% below the open)
        ... and a dip as well        -> the same spread, two contracts instead of one
+       SPY shares in the book       -> a short put was assigned at expiry: sell the shares at the open
        anything else                -> no order, and the reason goes in the log
   4. re-runs the same rule on history (2010 on, model prices) for the page
 
@@ -37,8 +38,8 @@ RULE = {
     "rsi_n": 2, "rsi_below": 10, "trend_avg": 200,   # the dip signal from my Checkpoint 1 thesis
     "short_pct": 1,             # short put 1% below the open
     "long_pct": 6,              # long put 6% below the open, so the most a spread can lose is about 5% of SPY
-    "hold_sessions": 5,         # one week
-    "expiry": "7DTE+",          # Sanji token: first listed expiry at least 7 calendar days after the session
+    "hold_days": 7,             # one week: the spread expires 7 calendar days after the session it is sold in
+    "expiry": "7DTE+",          # Sanji token for that: the listed expiry nearest 7 days out with at least 7 days left
     "contracts_base": 1,
     "contracts_dip": 2,
 }
@@ -179,35 +180,115 @@ def bs_put(S, K, T, r, v):
     return K * math.exp(-r * T) * N(-d2) - S * N(-d1)
 
 
-def backtest(S, tb, variant):
-    """variant: 'every' (every week), 'calm', 'calm_rich', 'rule' (calm_rich, 2 contracts on a dip)."""
-    dates = S["dates"]; n = len(dates); h = RULE["hold_sessions"]
-    rate = {}; last = 0.04
-    for d in dates:
-        last = tb.get(d, last); rate[d] = last / 100
+def rates(S, tb):
+    out = {}; last = 0.04
+    for d in S["dates"]:
+        last = tb.get(d, last); out[d] = last / 100
+    return out
+
+
+def spread(S, rate, i, old_hold=None):
+    """The spread the rule would sell on the signal of day i: sold at the next open, settled at the close of the
+    first session at least 7 calendar days later (what 7DTE+ picks). None if that day has not happened yet.
+    old_hold=5 is my first version, which settled five sessions after the signal; kept only for the comparison on the page."""
+    dates = S["dates"]; n = len(dates); j = i + 1
+    if j >= n or S["vix"][i] is None:
+        return None
+    if old_hold:
+        x = i + old_hold; T = (old_hold - 0.25) / 252
+    else:
+        exp = (date.fromisoformat(dates[j]) + timedelta(days=RULE["hold_days"])).isoformat()
+        x = next((k for k in range(j, min(n, j + 12)) if dates[k] >= exp), None)
+        T = (x - j + 0.75) / 252 if x is not None else None   # open of day j to close of day x, in trading days
+    if x is None or x >= n:
+        return None
+    S0 = S["open"][j]; K1 = S0 * (1 - RULE["short_pct"] / 100); K2 = S0 * (1 - RULE["long_pct"] / 100)
+    vx = S["vix"][i] / 100; r = rate[dates[i]]; width = K1 - K2
+    credit = bs_put(S0, K1, T, r, vx * MODEL["iv_short"]) - bs_put(S0, K2, T, r, vx * MODEL["iv_long"]) - 2 * MODEL["slip"] - 2 * MODEL["fee"] / 100
+    ST = S["close"][x]; paid = max(K1 - ST, 0) - max(K2 - ST, 0)
+    rich, calm, dip = checks(S, i)
+    return {"i": i, "x": x, "signal": dates[i], "in": dates[j], "out": dates[x], "spy_in": round(S0, 2), "spy_out": round(ST, 2),
+            "vix": S["vix"][i], "rv": round(S["rv"][i], 1), "rich": rich, "calm": calm, "dip": dip,
+            "credit_pct": round(100 * credit / width, 2), "pnl_pct": round(100 * (credit - paid) / width, 2)}
+
+
+# who trades on which days: (key, label, does it sell, how many contracts)
+BUCKETS = [
+    ("every", "Every day, no filter", lambda t: True, lambda t: 1),
+    ("calm", "Only when calm", lambda t: t["calm"], lambda t: 1),
+    ("calm_rich", "Only when calm and rich", lambda t: t["calm"] and t["rich"], lambda t: 1),
+    ("rule", "My rule: calm and rich, double after a dip", lambda t: t["calm"] and t["rich"], lambda t: RULE["contracts_dip"] if t["dip"] else RULE["contracts_base"]),
+    ("dip", "The dip days on their own", lambda t: t["calm"] and t["rich"] and t["dip"], lambda t: 1),
+    ("skip_scared", "Skipped by the rule: not calm", lambda t: not t["calm"], lambda t: 1),
+    ("skip_cheap", "Skipped by the rule: calm but not rich", lambda t: t["calm"] and not t["rich"], lambda t: 1),
+]
+OVERLAP = 6   # a spread sold today is still open when the next five are sold
+
+
+def every_day(S, tb):
+    """The test that does not depend on which day you happen to start: price the spread for every day since 2010,
+    then compare the days each version would have sold on. For the account numbers each day's spread is a sixth of
+    the normal size, because six of them are open at once."""
+    rate = rates(S, tb); dates = S["dates"]
+    first = next(j for j, d in enumerate(dates) if d >= MODEL["start"])
+    all_t = [t for t in (spread(S, rate, i) for i in range(first, len(dates))) if t]
+    N_all = len(all_t); out = {}; daily = {}
+    yrs = (date.fromisoformat(all_t[-1]["out"]) - date.fromisoformat(MODEL["start"])).days / 365.25
+    for key, label, sells, contracts in BUCKETS:
+        z = [contracts(t) * t["pnl_pct"] if sells(t) else 0.0 for t in all_t]     # one number per day, 0 on days it stays out
+        picked = [(t, contracts(t)) for t in all_t if sells(t)]
+        pn = [t["pnl_pct"] for t, q in picked]; qs = sum(q for t, q in picked)
+        # t-stat on the daily series with a Newey-West correction, since neighbouring days hold overlapping spreads
+        m = statistics.mean(z); e = [v - m for v in z]
+        var = sum(v * v for v in e) / N_all
+        for k in range(1, OVERLAP + 1):
+            var += 2 * (1 - k / (OVERLAP + 1)) * sum(e[a] * e[a - k] for a in range(k, N_all)) / N_all
+        tstat = m / math.sqrt(var / N_all) if var > 0 else None
+        # the account: each spread books its result on the day it expires
+        by_out = {}
+        for t, q in picked:
+            by_out[t["out"]] = by_out.get(t["out"], 0.0) + q / OVERLAP * MODEL["risk_per_contract"] * t["pnl_pct"] / 100
+        eq = 1.0; peak = 1.0; mdd = 0.0; xs = [MODEL["start"]]; ys = [1.0]; by_year = {}
+        for d in sorted(by_out):
+            eq *= 1 + by_out[d]; peak = max(peak, eq); mdd = min(mdd, eq / peak - 1)
+            xs.append(d); ys.append(round(eq, 4))
+            by_year[d[:4]] = by_year.get(d[:4], 1.0) * (1 + by_out[d])
+        keep = [a for a in range(len(xs)) if a % 5 == 0 or a == len(xs) - 1]       # every fifth point is plenty for a chart
+        out[key] = {"label": label, "curve": {"x": [xs[a] for a in keep], "y": [ys[a] for a in keep]},
+                    "stats": {"n": len(picked), "share": round(100 * len(picked) / N_all), "win": round(100 * sum(v > 0 for v in pn) / len(pn)),
+                              "avg": round(sum(q * t["pnl_pct"] for t, q in picked) / qs, 2), "sd": round(statistics.stdev(pn), 1),
+                              "worst": round(min(pn), 1), "t": round(tstat, 1) if tstat is not None else None,
+                              "cagr": round(100 * (eq ** (1 / yrs) - 1), 1), "max_dd": round(100 * mdd, 1)}}
+        daily[key] = {"by_year": {y: round(100 * (v - 1), 1) for y, v in sorted(by_year.items())},
+                      "days_by_year": {y: sum(1 for t, q in picked if t["out"][:4] == y) for y in sorted(by_year)}}
+    # the worst weeks the rule would have been in (by what they cost the account), one per cluster of neighbouring days
+    worst = []
+    size = lambda t: RULE["contracts_dip"] if t["dip"] else RULE["contracts_base"]
+    for t in sorted((t for t in all_t if t["calm"] and t["rich"]), key=lambda t: size(t) * t["pnl_pct"]):
+        if all(abs((date.fromisoformat(t["in"]) - date.fromisoformat(w["in"])).days) > 10 for w in worst):
+            worst.append(dict({k: t[k] for k in ("in", "out", "spy_in", "spy_out", "vix", "rv", "dip", "pnl_pct")}, qty=size(t),
+                              acct_pct=round(size(t) * MODEL["risk_per_contract"] * t["pnl_pct"], 1)))
+        if len(worst) == 6:
+            break
+    return {"buckets": out, "rule_by_year": {y: {"acct_pct": v, "n": daily["rule"]["days_by_year"][y]} for y, v in daily["rule"]["by_year"].items()},
+            "worst": worst, "days": N_all, "from": all_t[0]["signal"], "to": all_t[-1]["signal"]}
+
+
+def backtest(S, tb, variant, old_hold=None):
+    """One path, the way the live script trades: sell, wait for expiry, check again.
+    variant: 'every' (a new spread as soon as the last one expires) or 'rule' (calm and rich, 2 contracts on a dip)."""
+    rate = rates(S, tb); dates = S["dates"]; n = len(dates)
     trades = []; i = next(j for j, d in enumerate(dates) if d >= MODEL["start"])
-    while i < n - h - 1:
+    while i < n - 1:
         rich, calm, dip = checks(S, i)
-        if variant == "every":
-            go = S["vix"][i] is not None          # a new spread as soon as the last one expires
-        elif variant == "calm":
-            go = calm
-        else:
-            go = calm and rich
-        if not go:
+        go = S["vix"][i] is not None if variant == "every" else (calm and rich)
+        t = spread(S, rate, i, old_hold) if go else None
+        if not t:
             i += 1; continue
-        j = i + 1; x = i + h                      # sell at the next open, settle at the close a week later
-        S0 = S["open"][j]; K1 = S0 * (1 - RULE["short_pct"] / 100); K2 = S0 * (1 - RULE["long_pct"] / 100)
-        T = (h - 0.25) / 252; vx = S["vix"][i] / 100; r = rate[dates[i]]
-        credit = bs_put(S0, K1, T, r, vx * MODEL["iv_short"]) - bs_put(S0, K2, T, r, vx * MODEL["iv_long"]) - 2 * MODEL["slip"] - 2 * MODEL["fee"] / 100
-        ST = S["close"][x]; paid = max(K1 - ST, 0) - max(K2 - ST, 0)
-        width = K1 - K2
         qty = RULE["contracts_dip"] if (variant == "rule" and dip) else RULE["contracts_base"]
-        trades.append({"signal": dates[i], "in": dates[j], "out": dates[x], "spy_in": round(S0, 2), "spy_out": round(ST, 2),
-                       "vix": S["vix"][i], "rv": round(S["rv"][i], 1), "dip": dip, "qty": qty,
-                       "credit_pct": round(100 * credit / width, 1), "pnl_pct": round(100 * (credit - paid) / width, 1),
-                       "acct_pct": round(100 * qty * MODEL["risk_per_contract"] * (credit - paid) / width, 2)})
-        i = x                                     # flat again at expiry; the next signal can trade the next morning
+        t["qty"] = qty; t["acct_pct"] = round(qty * MODEL["risk_per_contract"] * t["pnl_pct"], 2)
+        trades.append(t)
+        i = t["x"]                                # flat again at expiry; the next signal can trade the next morning
     return trades
 
 
@@ -293,17 +374,25 @@ def main():
     rich, calm, dip = checks(S, i)
     today = now.date()
     session = today if (now.hour < 9 and is_session(today)) else next_session(today)
+    # GitHub often starts a scheduled job hours late. A run that lands while the market is open plans the
+    # next session before today's close exists, so it is marked early and the run after the close replaces it.
+    mins = now.hour * 60 + now.minute
+    early = is_session(today) and 9 * 60 <= mins < 16 * 60 + 30
 
     hist_path = ROOT / "vrp" / "history.json"
     history = json.loads(hist_path.read_text()) if hist_path.exists() else []
     # still holding last week's spread? (Sanji's positions.json first, my own order log as the backup)
-    holding_until = None
+    holding_until = None; shares = 0
     pos_path = ROOT / "mkt" / "positions.json"
     if pos_path.exists():
         try:
             for p in json.loads(pos_path.read_text()).get("positions", []) or []:
-                if p.get("contract") == "put" and int(p.get("underlying", 0)) == RULE["conid"] and int(p.get("qty", 0)) != 0:
+                if int(p.get("underlying", 0)) != RULE["conid"] or int(p.get("qty", 0)) == 0:
+                    continue
+                if p.get("contract") == "put" and str(p.get("expiry") or "9999") >= session.isoformat():
                     holding_until = p.get("expiry") or "open"
+                elif p.get("contract") == "underlying":
+                    shares += int(p["qty"])       # Sanji turns a short put that expires in the money into 100 shares
         except (ValueError, TypeError, AttributeError):
             pass
     if holding_until is None:
@@ -315,6 +404,11 @@ def main():
     qty = RULE["contracts_dip"] if dip else RULE["contracts_base"]
     if (today - date.fromisoformat(last)).days > 5:
         decision, reason = "NO ORDER", "the newest SPY bar is %s, more than five days old, so the inputs are stale" % last
+    elif shares > 0:
+        sid = session.isoformat()
+        decision, reason = "SELL SHARES", "last week's short put was assigned, so the book holds %d SPY shares; sell them at the open and start again tomorrow" % shares
+        orders = [{"id": "spy-vrp-shares-%s" % sid, "for": sid, "order_type": "mkt", "action": "SEL", "qty": shares,
+                   "underlying": RULE["conid"], "contract": "underlying", "ref": "open"}]
     elif holding_until:
         decision, reason = "HOLD", "last week's spread is still open (until %s); one spread at a time" % holding_until
     elif not calm:
@@ -332,7 +426,9 @@ def main():
             {"id": "spy-vrp-short-%s" % sid, "for": sid, "order_type": "mkt", "action": "SHT", "qty": qty, "underlying": RULE["conid"],
              "contract": "put", "expiry": RULE["expiry"], "strike": "pct:-%d" % RULE["short_pct"], "ref": "open"},
         ]
-    until = (session + timedelta(days=7)).isoformat() if orders else None
+    until = (session + timedelta(days=RULE["hold_days"])).isoformat() if decision.startswith("SELL PUT SPREAD") else None
+    if early:
+        reason += ". Early run: the market was still open, so this uses the %s close and the run after today's close replaces it" % last
 
     txt = json.dumps(orders, indent=2) + "\n"
     (ROOT / "open_orders.json").write_text(txt)
@@ -341,33 +437,29 @@ def main():
 
     tonight = {"run_at_ny": now.strftime("%Y-%m-%d %H:%M"), "last_bar": last, "session": session.isoformat(),
                "spy_close": round(S["close"][i], 2), "vix": S["vix"][i], "vix3m": S["v3"][i], "rv21": round(S["rv"][i], 1),
-               "rsi2": round(S["rsi"][i], 1), "sma200": round(S["sma"][i], 2), "rich": rich, "calm": calm, "dip": dip,
+               "rsi2": round(S["rsi"][i], 1), "sma200": round(S["sma"][i], 2), "rich": rich, "calm": calm, "dip": dip, "early": early,
                "decision": decision, "reason": reason, "orders": orders, "until": until, "notes": notes}
     history = [h for h in history if h.get("session") != session.isoformat()]
-    history.append({k: tonight[k] for k in ("run_at_ny", "session", "last_bar", "spy_close", "vix", "vix3m", "rv21", "rsi2", "rich", "calm", "dip", "decision", "reason", "orders", "until")})
+    history.append({k: tonight[k] for k in ("run_at_ny", "session", "last_bar", "spy_close", "vix", "vix3m", "rv21", "rsi2", "rich", "calm", "dip", "early", "decision", "reason", "orders", "until")})
     hist_path.write_text(json.dumps(history[-400:], indent=1) + "\n")
 
-    variants = {"every": "Every week, no filter", "calm": "Every week, only when calm", "calm_rich": "Only when calm and rich", "rule": "My rule: calm and rich, double on a dip"}
-    runs = {k: backtest(S, tb, k) for k in variants}
-    by_year = {}
-    for t in runs["rule"]:
-        by_year.setdefault(t["out"][:4], []).append(t["acct_pct"])
+    ev = every_day(S, tb)
+    # one path, the way the live script really trades, with the holding period of the live order and with my first version's
+    one_path = {h: {k: summarize(backtest(S, tb, k, old)) for k in ("every", "rule")} for h, old in (("week", None), ("five_sessions", 5))}
     w = 3 * 252
     site = {
         "tonight": tonight, "rule": RULE, "model": MODEL,
         "vrp": vrp_history(S),
-        "backtest": {k: {"label": variants[k], "stats": summarize(v), "curve": curve(v)} for k, v in runs.items()},
-        "rule_by_year": {y: {"n": len(v), "acct_pct": round(100 * (math.prod(1 + a / 100 for a in v) - 1), 1)} for y, v in sorted(by_year.items())},
-        "worst": sorted(runs["rule"], key=lambda t: t["acct_pct"])[:6],
-        "recent_trades": runs["rule"][-12:],
+        "every_day": ev, "one_path": one_path,
         "real_check": cboe_put_check(S, put, tb),
         "chart": {"dates": S["dates"][-w:], "vix": S["vix"][-w:], "rv": [round(x, 2) if x is not None else None for x in S["rv"][-w:]],
                   "v3": S["v3"][-w:], "spy": [round(x, 2) for x in S["close"][-w:]]},
     }
     (ROOT / "vrp" / "site.json").write_text(json.dumps(site, separators=(",", ":")) + "\n")
     print(json.dumps(tonight, indent=1))
-    for k, v in site["backtest"].items():
-        print(k, v["stats"])
+    for k, v in ev["buckets"].items():
+        print("%-12s" % k, v["stats"])
+    print(one_path)
     print(site["vrp"]); print(site["real_check"])
 
 
