@@ -1,5 +1,5 @@
 {
- "updated_utc": "2026-12-11 01:22",
+ "updated_utc": "2026-12-11 19:09",
  "inception": "2026-11-23",
  "rule": {
   "symbol": "SPY",
@@ -10,18 +10,18 @@
  },
  "definition": "Buy SPY at the open after a close with 2-day RSI below 10 and price above the 200-day average; sell at the open after the first close above the 5-day average.",
  "notes": [
-  "Yahoo SPY: 63 bars read, 0 new, last 2026-12-09"
+  "Yahoo SPY: 65 bars read, 1 new, last 2026-12-11"
  ],
  "tonight": {
-  "date": "2026-12-10",
-  "close": 708.37,
-  "rsi2": 5.8,
-  "avg5": 721.34,
-  "avg200": 735.28,
+  "date": "2026-12-11",
+  "close": 708.45,
+  "rsi2": 32.5,
+  "avg5": 716.44,
+  "avg200": 735.35,
   "above_trend": false,
   "pct_from_avg200": -3.7,
   "state": "SWITCHED OFF",
-  "detail": "SPY closed at 708.37, below its 200-day average of 735.28, so the rule takes no new trades until it closes back above.",
+  "detail": "SPY closed at 708.45, below its 200-day average of 735.35, so the rule takes no new trades until it closes back above.",
   "open_trade": null
  },
  "stats": {
@@ -38,7 +38,7 @@
   "per_year": 8.0,
   "sum_per_year_pct": 4.6,
   "start": "1993-11-12",
-  "end": "2026-12-10",
+  "end": "2026-12-11",
   "years": 33.1,
   "time_in_market_pct": 10.6,
   "per_day_held_bp": 17.1,
@@ -431,7 +431,7 @@
    "avg_win_pct": 1.46,
    "avg_loss_pct": -1.84,
    "per_year": 12.1,
-   "sum_per_year_pct": 6.4
+   "sum_per_year_pct": 6.3
   }
  ],
  "tests": [
@@ -459,7 +459,7 @@
    "value": "no live trade closed yet",
    "threshold": "0% or less",
    "tripped": false,
-   "as_of": "2026-12-10",
+   "as_of": "2026-12-11",
    "history": "0 of 10 so far"
   }
  ],
@@ -4755,13 +4755,6 @@
  ],
  "series": [
   {
-   "date": "2025-09-04",
-   "close": 649.12,
-   "avg200": 595.02,
-   "avg5": 645.42,
-   "rsi2": 81.2
-  },
-  {
    "date": "2025-09-05",
    "close": 647.24,
    "avg200": 595.29,
@@ -6989,10 +6982,17 @@
   },
   {
    "date": "2026-12-10",
-   "close": 708.37,
-   "avg200": 735.28,
-   "avg5": 721.34,
-   "rsi2": 5.8
+   "close": 703.5,
+   "avg200": 735.26,
+   "avg5": 720.37,
+   "rsi2": 4.6
+  },
+  {
+   "date": "2026-12-11",
+   "close": 708.45,
+   "avg200": 735.35,
+   "avg5": 716.44,
+   "rsi2": 32.5
   }
  ],
  "live": {
