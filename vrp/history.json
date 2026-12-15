@@ -51,5 +51,23 @@
   "reason": "VIX 23.2 is not above SPY's 21-day realised vol 27.0: insurance is cheap right now. Early run: the market was still open, so this uses the 2026-12-11 close and the run after today's close replaces it",
   "orders": [],
   "until": null
+ },
+ {
+  "run_at_ny": "2026-12-15 10:44",
+  "session": "2026-12-16",
+  "last_bar": "2026-12-14",
+  "spy_close": 697.43,
+  "vix": 24.61,
+  "vix3m": 25.06,
+  "rv21": 27.1,
+  "rsi2": 8.0,
+  "rich": false,
+  "calm": true,
+  "dip": false,
+  "early": true,
+  "decision": "NO ORDER",
+  "reason": "VIX 24.6 is not above SPY's 21-day realised vol 27.1: insurance is cheap right now. Early run: the market was still open, so this uses the 2026-12-14 close and the run after today's close replaces it",
+  "orders": [],
+  "until": null
  }
 ]
