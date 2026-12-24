@@ -1,5 +1,5 @@
 {
- "updated_utc": "2026-12-24 01:55",
+ "updated_utc": "2026-12-24 06:09",
  "inception": "2026-11-23",
  "rule": {
   "symbol": "SPY",
@@ -10,18 +10,18 @@
  },
  "definition": "Buy SPY at the open after a close with 2-day RSI below 10 and price above the 200-day average; sell at the open after the first close above the 5-day average.",
  "notes": [
-  "Yahoo SPY: 63 bars read, 1 new, last 2026-12-22"
+  "Yahoo SPY: 64 bars read, 1 new, last 2026-12-23"
  ],
  "tonight": {
-  "date": "2026-12-22",
-  "close": 728.7,
-  "rsi2": 69.6,
-  "avg5": 720.57,
-  "avg200": 736.43,
+  "date": "2026-12-23",
+  "close": 734.44,
+  "rsi2": 85.3,
+  "avg5": 728.23,
+  "avg200": 736.72,
   "above_trend": false,
-  "pct_from_avg200": -1.0,
+  "pct_from_avg200": -0.3,
   "state": "SWITCHED OFF",
-  "detail": "SPY closed at 728.70, below its 200-day average of 736.43, so the rule takes no new trades until it closes back above.",
+  "detail": "SPY closed at 734.44, below its 200-day average of 736.72, so the rule takes no new trades until it closes back above.",
   "open_trade": null
  },
  "stats": {
@@ -38,7 +38,7 @@
   "per_year": 8.0,
   "sum_per_year_pct": 4.5,
   "start": "1993-11-12",
-  "end": "2026-12-22",
+  "end": "2026-12-23",
   "years": 33.1,
   "time_in_market_pct": 10.6,
   "per_day_held_bp": 17.1,
@@ -459,7 +459,7 @@
    "value": "no live trade closed yet",
    "threshold": "0% or less",
    "tripped": false,
-   "as_of": "2026-12-22",
+   "as_of": "2026-12-23",
    "history": "0 of 10 so far"
   }
  ],
@@ -4755,13 +4755,6 @@
  ],
  "series": [
   {
-   "date": "2025-09-16",
-   "close": 660.0,
-   "avg200": 597.52,
-   "avg5": 657.63,
-   "rsi2": 72.8
-  },
-  {
    "date": "2025-09-17",
    "close": 659.18,
    "avg200": 597.81,
@@ -6993,6 +6986,13 @@
    "avg200": 736.43,
    "avg5": 720.57,
    "rsi2": 69.6
+  },
+  {
+   "date": "2026-12-23",
+   "close": 734.44,
+   "avg200": 736.72,
+   "avg5": 728.23,
+   "rsi2": 85.3
   }
  ],
  "live": {
