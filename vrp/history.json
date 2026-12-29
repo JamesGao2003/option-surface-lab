@@ -195,5 +195,23 @@
   "reason": "VIX 14.8 is not above SPY's 21-day realised vol 20.5: insurance is cheap right now",
   "orders": [],
   "until": null
+ },
+ {
+  "run_at_ny": "2026-12-28 23:00",
+  "session": "2026-12-29",
+  "last_bar": "2026-12-28",
+  "spy_close": 738.58,
+  "vix": 15.43,
+  "vix3m": 18.25,
+  "rv21": 20.5,
+  "rsi2": 71.9,
+  "rich": false,
+  "calm": true,
+  "dip": false,
+  "early": false,
+  "decision": "NO ORDER",
+  "reason": "VIX 15.4 is not above SPY's 21-day realised vol 20.5: insurance is cheap right now",
+  "orders": [],
+  "until": null
  }
 ]
